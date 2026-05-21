@@ -8,19 +8,16 @@ from openai import OpenAI
 API_KEY = os.getenv("OPENROUTER_API_KEY")
 BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v1")
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("-p", required=True)
-    args = p.parse_args()
+def get_create_chat():
+  if not API_KEY:
+      raise RuntimeError("OPENROUTER_API_KEY is not set")
 
-    if not API_KEY:
-        raise RuntimeError("OPENROUTER_API_KEY is not set")
+  client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-    client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
-
-    chat = client.chat.completions.create(
+  def create_chat(messages):
+    return client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
+        messages=messages,
         tools=[{
             "type": "function",
             "function": {
@@ -39,22 +36,40 @@ def main():
             }
         }]
     )
+  return create_chat
 
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
 
-    choice_msg = chat.choices[0].message
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("-p", required=True)
+    args = p.parse_args()
 
-    if not choice_msg.tool_calls or len(choice_msg.tool_calls) == 0:
-        print(choice_msg.content)
-        return
+    create_chat = get_create_chat()
+    messages = [{"role": "user", "content": args.p}]
 
-    tool_call = choice_msg.tool_calls[0]
-    fn_name, fn_args = tool_call.function.name, json.loads(tool_call.function.arguments)
+    while True:
+      chat = create_chat(messages)
 
-    if fn_name == "Read":
-      with open(fn_args["file_path"], 'r') as f:
-        print(f.read())
+      if not chat.choices or len(chat.choices) == 0:
+          raise RuntimeError("no choices in response")
+
+      choice_msg = chat.choices[0].message
+      messages.append(choice_msg)
+
+      if not choice_msg.tool_calls or len(choice_msg.tool_calls) == 0:
+          print(choice_msg.content)
+          break
+
+      for tool_call in choice_msg.tool_calls:
+        fn_args = json.loads(tool_call.function.arguments)
+
+        if tool_call.function.name == "Read":
+          with open(fn_args["file_path"], 'r') as f:
+            messages.append({
+              "role": "tool",
+              "tool_call_id": tool_call.id,
+              "content": f.read()
+            })
 
 
 
