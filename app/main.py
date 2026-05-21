@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 
@@ -6,7 +7,6 @@ from openai import OpenAI
 
 API_KEY = os.getenv("OPENROUTER_API_KEY")
 BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v1")
-
 
 def main():
     p = argparse.ArgumentParser()
@@ -43,7 +43,21 @@ def main():
     if not chat.choices or len(chat.choices) == 0:
         raise RuntimeError("no choices in response")
 
-    print(chat.choices[0].message.content)
+    choice_msg = chat.choices[0].message
+
+    if not choice_msg.tool_calls or len(choice_msg.tool_calls) == 0:
+        print(choice_msg.content)
+        return
+
+    tool_call = choice_msg.tool_calls[0]
+    fn_name, fn_args = tool_call.function.name, json.loads(tool_call.function.arguments)
+
+    if fn_name == "Read":
+      with open(fn_args["file_path"], 'r') as f:
+        print(f.read())
+
+
+
 
 
 if __name__ == "__main__":
