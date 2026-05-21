@@ -82,13 +82,23 @@ def main():
       for tool_call in choice_msg.tool_calls:
         fn_args = json.loads(tool_call.function.arguments)
 
-        if tool_call.function.name == "Read":
-          with open(fn_args["file_path"], 'r') as f:
-            messages.append({
-              "role": "tool",
-              "tool_call_id": tool_call.id,
-              "content": f.read()
-            })
+        match tool_call.function.name:
+          case "Read":
+            with open(fn_args["file_path"], 'r') as file:
+              messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": file.read()
+              })
+          case "Write":
+            content = fn_args["content"]
+            with open(fn_args["file_path"], 'w') as file:
+              file.write(content)
+              messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": content
+              })
 
 
 
