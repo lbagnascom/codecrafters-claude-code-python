@@ -115,9 +115,10 @@ def main():
                 "content": content
               })
           case "Bash":
-            command = fn_args["command"]
-            process = subprocess.run(command, capture_output=True)
-            output = process.stdout if process.returncode == 0 else process.stderr
+            command = fn_args["command"].split()
+            print(command)
+            proc = subprocess.run(command, capture_output=True)
+            output = proc.stdout if proc.returncode == 0 else proc.stderr
             messages.append({
               "role": "tool",
               "tool_call_id": tool_call.id,
