@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import subprocess
 import sys
 
 from openai import OpenAI
@@ -37,6 +38,20 @@ ADVERTISED_TOOLS = [
         "content": {
           "type": "string",
           "description": "The content to write to the file"
+        }
+      }
+    }
+  },
+  {
+    "name": "Bash",
+    "description": "Execute a shell command",
+    "parameters": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "The command to execute"
         }
       }
     }
@@ -99,6 +114,15 @@ def main():
                 "tool_call_id": tool_call.id,
                 "content": content
               })
+          case "Bash":
+            command = fn_args["command"]
+            process = subprocess.run(command, capture_output=True)
+            output = process.stdout if process.returncode == 0 else process.stderr
+            messages.append({
+              "role": "tool",
+              "tool_call_id": tool_call.id,
+              "content": output
+            })
 
 
 
